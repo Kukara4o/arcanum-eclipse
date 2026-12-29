@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>АРКАНУМ: Замок Затмения — Хроники Магической Академии</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Main 2.5D Game Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Atmospheric Vignette Overlay -->
+    <div id="vignette"></div>
+
+    <!-- Center Dramatic Banners (Dark Souls / Civ Style) -->
+    <div id="bannerOverlay" class="hidden" aria-live="polite">
+      <div id="bannerFrame">
+        <div id="bannerSubtitle"></div>
+        <div id="bannerTitle"></div>
+      </div>
+    </div>
+
+    <!-- Zone Name Banner (Top Center subtle fade) -->
+    <div id="zoneBanner" class="hidden">
+      <div id="zoneBannerTitle"></div>
+      <div id="zoneBannerSub"></div>
+    </div>
+
+    <!-- Floating Interaction Prompt -->
+    <div id="interactPrompt" class="hidden">
+      <span class="key-badge">E</span>
+      <span id="interactText">Взаимодействовать</span>
+    </div>
+
+    <!-- Toast Notifications (Bottom Left) -->
+    <div id="toastContainer"></div>
+
+    <!-- In-Game HUD -->
+    <div id="hud" class="hidden">
+      <!-- Top-Left: Player Status & Resources -->
+      <div class="hud-panel hud-top-left">
+        <div class="player-crest-row">
+          <div id="hudOrderCrest" class="order-crest-mini" title="Ваш Орден"></div>
+          <div class="bars-stack">
+            <div class="stat-bar hp-bar">
+              <div id="hpFill" class="bar-fill"></div>
+              <span id="hpText" class="bar-text">100 / 100</span>
+            </div>
+            <div class="stat-bar mana-bar">
+              <div id="manaFill" class="bar-fill"></div>
+              <span id="manaText" class="bar-text">100 / 100</span>
+            </div>
+            <div class="stat-bar stamina-bar">
+              <div id="staminaFill" class="bar-fill"></div>
+              <span id="staminaText" class="bar-text">100</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="resources-row">
+          <div class="res-pill res-aether" title="Эфир — тратится на постройки и развитие, может выпасть при гибели">
+            <span class="res-icon">✦</span>
+            <span id="resAether">0</span>
+          </div>
+          <div class="res-pill res-gold" title="Золото — валюта торговцев и строительства">
+            <span class="res-icon">◈</span>
+            <span id="resGold">0</span>
+          </div>
+          <div class="res-pill res-knowledge" title="Знания — открывают технологии в Древе Эпох">
+            <span class="res-icon">❖</span>
+            <span id="resKnowledge">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top-Center: Day / Era / Zone & Active Event -->
+      <div class="hud-panel hud-top-center">
+        <div class="chronicle-strip">
+          <span id="hudDay">День 1</span>
+          <span class="sep">•</span>
+          <span id="hudEra">Эпоха Искры</span>
+          <span class="sep">•</span>
+          <span id="hudZoneName">Академия Арканум</span>
+        </div>
+        <div class="badges-row">
+          <div id="hudEventBadge" class="event-badge hidden"></div>
+          <div id="hudElixirBadge" class="elixir-badge hidden"></div>
+        </div>
+        <div id="hudSealsRow" class="seals-row" title="Великие Печати Владений Замка">
+          <span class="seal-pip" id="sealLibrary" title="Печать Знания (Верхний Архив Библиотеки, Этаж II)">📖</span>
+          <span class="seal-pip" id="sealForest" title="Печать Природы (Глубокий Тёмный Лес)">🌿</span>
+          <span class="seal-pip" id="sealCatacombs" title="Печать Глубин (Глубинное Подземелье, Ярус II)">🐍</span>
+          <span class="seal-pip" id="sealEclipse" title="Корона Затмения (Вершина Башни Затмения, Этаж III)">☀</span>
+        </div>
+      </div>
+
+      <!-- Top-Right: Quick Buttons & Minimap -->
+      <div class="hud-panel hud-top-right">
+        <canvas id="minimapCanvas" width="232" height="128"></canvas>
+        <div class="hud-quick-btns">
+          <button id="btnCouncil" class="hud-btn" title="Совет Академии (C)">Совет [C]</button>
+          <button id="btnInventory" class="hud-btn" title="Инвентарь и Гримуар (I / Tab)">Инвентарь [I]</button>
+          <button id="btnWorldMap" class="hud-btn" title="Карта Замка (M)">Карта [M]</button>
+          <button id="btnAudioToggle" class="hud-btn icon-btn" title="Вкл/выкл звук">🔊</button>
+          <button id="btnPause" class="hud-btn icon-btn" title="Меню (Esc)">☰</button>
+        </div>
+      </div>
+
+      <!-- Boss Health Bar (Bottom-Upper Center) -->
+      <div id="bossBarContainer" class="hidden">
+        <div id="bossName">Страж</div>
+        <div id="bossSubtitle"></div>
+        <div class="boss-hp-track">
+          <div id="bossHpFill"></div>
+          <div id="bossHpPhaseMark"></div>
+          <div id="bossHpPhaseMark2" class="hidden"></div>
+        </div>
+      </div>
+
+      <!-- Bottom-Center: Spells (1-4), Flasks, Parry/Roll Indicators -->
+      <div class="hud-bottom-center">
+        <div class="consumable-slot" id="flaskSlot" title="Фляга Эфира (F или R) — восполняется у Жаровни">
+          <span class="slot-key">F</span>
+          <span class="slot-icon">⚗</span>
+          <span id="flaskCount" class="slot-count">3/3</span>
+        </div>
+        <div class="consumable-slot mana-pot-slot" id="manaPotSlot" title="Зелье Маны (G)">
+          <span class="slot-key">G</span>
+          <span class="slot-icon">💧</span>
+          <span id="manaPotCount" class="slot-count">1</span>
+        </div>
+
+        <div id="spellSlotsRow" class="spell-slots-row"></div>
+
+        <div class="action-hint-box">
+          <div class="action-hint"><span class="key-mini">ЛКМ / Enter</span> Заклинание</div>
+          <div class="action-hint"><span class="key-mini">ПКМ / Q</span> Щит-парирование</div>
+          <div class="action-hint"><span class="key-mini">Space / Shift</span> Перекат</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TITLE & CHARACTER CREATION SCREEN -->
+    <div id="titleScreen" class="overlay-screen">
+      <div class="title-backdrop-glow"></div>
+      <div class="title-container">
+        <div class="title-emblem">✦ ☀ ✦</div>
+        <h1 class="game-title">АРКАНУМ: ЗАМОК ЗАТМЕНИЯ</h1>
+        <p class="game-subtitle">Хроники Магической Академии — Action-RPG × Стратегия Эпох</p>
+
+        <div id="continueBox" class="continue-box hidden">
+          <div class="continue-info">
+            <strong id="continueTitle">Продолжить Хронику</strong>
+            <span id="continueDetails"></span>
+          </div>
+          <div class="continue-actions">
+            <button id="btnContinueGame" class="btn-primary">Продолжить</button>
+          </div>
+        </div>
+
+        <div id="creationPanel" class="creation-panel">
+          <div class="creation-section">
+            <h2 class="section-heading">I. Изберите свой Орден (Факультет)</h2>
+            <div id="orderCardsGrid" class="cards-grid-4"></div>
+          </div>
+
+          <div class="creation-section">
+            <h2 class="section-heading">II. Изберите Испытание (Сложность)</h2>
+            <div id="difficultyCardsGrid" class="cards-grid-4"></div>
+          </div>
+
+          <div class="creation-footer">
+            <button id="btnStartNewGame" class="btn-primary btn-large">Войти в Врата Академии</button>
+          </div>
+        </div>
+
+        <div class="controls-strip">
+          <span><b>WASD</b> — Ходьба</span>
+          <span><b>ЛКМ / Enter</b> — Заклинание</span>
+          <span><b>1–4</b> — Слоты магии</span>
+          <span><b>ПКМ / Q</b> — Парирование</span>
+          <span><b>Space</b> — Перекат</span>
+          <span><b>E</b> — Взаимодействие</span>
+          <span><b>C</b> — Совет Эпох</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- COUNCIL OF THE ACADEMY MODAL (CIV LAYER) -->
+    <div id="councilModal" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-window modal-wide">
+        <div class="modal-header">
+          <div>
+            <h2>Совет Академии Арканум</h2>
+            <div id="councilSubheader" class="modal-sub"></div>
+          </div>
+          <div class="modal-tabs">
+            <button class="tab-btn active" data-council-tab="overview">Хроника и Ход</button>
+            <button class="tab-btn" data-council-tab="tech">Древо Эпох</button>
+            <button class="tab-btn" data-council-tab="buildings">Крылья Замка</button>
+            <button class="tab-btn" data-council-tab="cards">Указы Совета</button>
+            <button class="tab-btn" data-council-tab="travel">Жаровни</button>
+          </div>
+          <button class="modal-close" data-close-modal="councilModal">✕</button>
+        </div>
+        <div id="councilBody" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- INVENTORY, SPELLBOOK & LORE MODAL -->
+    <div id="inventoryModal" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-window modal-wide">
+        <div class="modal-header">
+          <div>
+            <h2>Снаряжение и Гримуар</h2>
+            <div id="inventorySubheader" class="modal-sub"></div>
+          </div>
+          <div class="modal-tabs">
+            <button class="tab-btn active" data-inv-tab="gear">Снаряжение и Сумка</button>
+            <button class="tab-btn" data-inv-tab="spells">Гримуар (Слоты 1–4)</button>
+            <button class="tab-btn" data-inv-tab="journal">Летопись и Лор</button>
+          </div>
+          <button class="modal-close" data-close-modal="inventoryModal">✕</button>
+        </div>
+        <div id="inventoryBody" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- MERCHANT SHOP MODAL (BUY, SELL & LORE) -->
+    <div id="merchantModal" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-window modal-wide">
+        <div class="modal-header">
+          <div>
+            <h2 id="merchantName">Торговец</h2>
+            <div id="merchantQuote" class="modal-sub"></div>
+          </div>
+          <div class="modal-tabs">
+            <button class="tab-btn active" data-merchant-tab="buy">Купить</button>
+            <button class="tab-btn" data-merchant-tab="sell">Продать</button>
+            <button id="btnMerchantLore" class="tab-btn">📜 Расспросить</button>
+          </div>
+          <button class="modal-close" data-close-modal="merchantModal">✕</button>
+        </div>
+        <div id="merchantBody" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- WORLD MAP MODAL -->
+    <div id="mapModal" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-window modal-wide">
+        <div class="modal-header">
+          <div>
+            <h2>Карта Замка и Внешних Земель</h2>
+            <div class="modal-sub">10 локаций: Хаб, 2 этажа Библиотеки, Тёмный Лес, 2 яруса Подземелья и 3 этажа Башни Затмения</div>
+          </div>
+          <button class="modal-close" data-close-modal="mapModal">✕</button>
+        </div>
+        <div id="mapBody" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- LORE / INSCRIPTION / DIALOGUE MODAL -->
+    <div id="loreModal" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-window modal-small">
+        <div class="modal-header">
+          <h2 id="loreTitle">Надпись</h2>
+          <button class="modal-close" data-close-modal="loreModal">✕</button>
+        </div>
+        <div id="loreBody" class="modal-body lore-body"></div>
+      </div>
+    </div>
+
+    <!-- PAUSE MENU MODAL -->
+    <div id="pauseModal" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-window modal-small">
+        <div class="modal-header">
+          <h2>Пауза Хроники</h2>
+          <button class="modal-close" data-close-modal="pauseModal">✕</button>
+        </div>
+        <div class="modal-body pause-body">
+          <div id="pauseStatsSummary" class="pause-summary"></div>
+          <button id="btnResumeGame" class="btn-primary">Вернуться в Замок</button>
+          <button id="btnManualSave" class="btn-secondary">Сохранить Хронику</button>
+          <button id="btnPauseAudio" class="btn-secondary">Звук: Включён</button>
+          <button id="btnReturnTitle" class="btn-danger">Выйти в Главное Меню</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ENDING / VICTORY CHRONICLE MODAL -->
+    <div id="endingModal" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-window modal-medium ending-window">
+        <div class="modal-header">
+          <h2>✦ ЗАТМЕНИЕ ПОКОРЕНО ✦</h2>
+        </div>
+        <div id="endingBody" class="modal-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts in strict dependency order (works on file://, http.server, and GitHub Pages) -->
+  <script src="js/utils.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/civ.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
